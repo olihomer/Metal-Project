@@ -291,7 +291,13 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                     {
                         contact.entity1 = candidate1;
                         contact.entity2 = candidate2;
-                        double vn = Vector3D::dot(candidate2.rigidbody->velocity-candidate1.rigidbody->velocity,contact.worldNormal);
+                        
+                        auto vn1 = candidate1.rigidbody->velocity + Vector3Dd::cross(candidate1.rigidbody->angularVelocity,contact.worldNormal-candidate1.transform->position_);
+                        auto vn2 = candidate2.rigidbody->velocity + Vector3Dd::cross(candidate2.rigidbody->angularVelocity,contact.worldNormal-candidate2.transform->position_);
+                        
+                        //double vn = Vector3D::dot(candidate2.rigidbody->velocity-candidate1.rigidbody->velocity,contact.worldNormal);
+                        double vn = Vector3D::dot(vn2-vn1,contact.worldNormal);
+                        
                         double e = 0.5 * (candidate1.rigidbody->elasticity + candidate2.rigidbody->elasticity);
                         contact.targetNormalVelocity = vn > bounceThreshold ? -e * vn: 0.0;
                     }
@@ -303,24 +309,80 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                 CollisionCandidate& ground = (type1 == ColliderType::Cuboid) ? candidate2 : candidate1;
                 CollisionCandidate& cuboid = (type2 == ColliderType::Cuboid) ? candidate2 : candidate1;
                 
-                Cuboid cuboidCollider{cuboid.transform ->position_,Vector3D(cuboid.rigidbody->collider_.x_,cuboid.rigidbody->collider_.y_,cuboid.rigidbody->collider_.z_),cuboid.transform->rotation_};
-                Cuboid groundCollider{Vector3D(cuboid.transform->position_.x_,ground.transform->position_.y_-1.0f,cuboid.transform->position_.z_),Vector3D(10.0f,1.0f,10.0f),Quaternion()};
+                auto groundNormalinR1 = Vector3D(0.0f,1.0f,0.0f) * cuboid.transform->rotation_.toMatrix3x3().transpose();
                 
-                cuboid.transform->position_.print("Cube position");
+                auto verticalExtent = cuboid.rigidbody->collider_.x_ * abs(Vector3D::dot(Vector3D(1.0f,0,0),groundNormalinR1)) +
+                                      cuboid.rigidbody->collider_.y_ * abs(Vector3D::dot(Vector3D(0,1.0f,0),groundNormalinR1)) +
+                                      cuboid.rigidbody->collider_.z_ * abs(Vector3D::dot(Vector3D(0,0,1.0f),groundNormalinR1));
                 
-                ContactManifold contactManifold;
-                contactManifold.contacts = groundCollider.isColliding(cuboidCollider); //get contacts (location and normals only) from cuboid collision detector
-                if(contactManifold.contacts.size()>0)
+                if((cuboid.transform->position_.y_ - verticalExtent) < (ground.transform->position_.y_ + collisionThreshold))
                 {
-                    for(auto& contact: contactManifold.contacts) //fill in the missing contact fields
+                    //cuboid is colliding with ground
+                    
+                    Cuboid cuboidCollider{cuboid.transform ->position_,Vector3D(cuboid.rigidbody->collider_.x_,cuboid.rigidbody->collider_.y_,cuboid.rigidbody->collider_.z_),cuboid.transform->rotation_};
+                    Cuboid groundCollider{Vector3D(cuboid.transform->position_.x_,ground.transform->position_.y_-1.0f,cuboid.transform->position_.z_),Vector3D(10.0f,1.0f,10.0f),Quaternion()};
+                                        
+                    ContactManifold contactManifold;
+                    contactManifold.contacts = groundCollider.isColliding(cuboidCollider); //get contacts (location and normals only) from cuboid collision detector
+                    if(contactManifold.contacts.size()>0)
                     {
-                        contact.entity1 = ground;
-                        contact.entity2 = cuboid;
-                        double vn = Vector3D::dot(cuboid.rigidbody->velocity-ground.rigidbody->velocity,contact.worldNormal);
-                        double e = 0.5 * (ground.rigidbody->elasticity + cuboid.rigidbody->elasticity);
-                        contact.targetNormalVelocity = vn > bounceThreshold ? -e * vn: 0.0;
+                        for(auto& contact: contactManifold.contacts) //fill in the missing contact fields
+                        {
+                            contact.entity1 = ground;
+                            contact.entity2 = cuboid;
+                            auto vn2 = cuboid.rigidbody->velocity + Vector3Dd::cross(cuboid.rigidbody->angularVelocity,contact.worldNormal-cuboid.transform->position_);
+
+                            double vn = Vector3D::dot(vn2 - ground.rigidbody->velocity,contact.worldNormal);
+                            double e = 0.5 * (ground.rigidbody->elasticity + cuboid.rigidbody->elasticity);
+                            contact.targetNormalVelocity = vn > bounceThreshold ? -e * vn: 0.0;
+                        }
+                        contactManifolds.push_back(contactManifold);
                     }
+                }
+            }
+            else if((type1 == ColliderType::Sphere && type2 == ColliderType::Cuboid) || (type1 == ColliderType::Cuboid && type2 == ColliderType::Sphere))
+            {
+                CollisionCandidate& sphere = (type1 == ColliderType::Cuboid) ? candidate2 : candidate1;
+                CollisionCandidate& cuboid = (type2 == ColliderType::Cuboid) ? candidate2 : candidate1;
+                
+                //calculate closest point of cuboid to centre of sphere in cuboid coords
+                
+                auto p1p2World = cuboid.transform->position_ - sphere.transform->position_;
+                auto r1 = cuboid.transform->rotation_.toMatrix3x3();
+                auto p1p2Cuboid = p1p2World * r1.transpose();
+                auto sphereCenterCuboidCoords = (sphere.transform->position_ - cuboid.transform->position_) * r1.transpose();
+                auto halfEdge = Vector3D(cuboid.rigidbody->collider_.x_,cuboid.rigidbody->collider_.y_,cuboid.rigidbody->collider_.z_);
+                
+                auto closestPointCuboidCoords = Vector3D::clamp(sphereCenterCuboidCoords, halfEdge * -1.0f, halfEdge);
+                auto delta = sphereCenterCuboidCoords - closestPointCuboidCoords;
+                double distanceSquared = Vector3D::dot(delta,delta);
+                if(distanceSquared < (sphere.rigidbody->collider_.r_*sphere.rigidbody->collider_.r_)+collisionThreshold)
+                {
+                    //cuboid and sphere are colliding
+                    double distance = std::sqrt(distanceSquared);
+                    auto normal = delta * (1/distance);
+                    double penetration = sphere.rigidbody->collider_.r_ - distance;
+                    
+                    //populate contact manifold
+                    
+                    ContactManifold contactManifold;
+                    Contact contact;
+                    contact.entity1 = sphere;
+                    contact.entity2 = cuboid;
+                    contact.penetrationDepth = penetration; //penetration depth is a positive number (or zero for no penetration)
+                    contact.worldNormal = normal * cuboid.transform->rotation_.toMatrix3x3();
+                    contact.worldLocation = closestPointCuboidCoords * cuboid.transform->rotation_.toMatrix3x3() + cuboid.transform->position_;
+                    
+                    //store the target normal separation velocity
+                    auto vn2 = cuboid.rigidbody->velocity + Vector3Dd::cross(cuboid.rigidbody->angularVelocity,contact.worldNormal-cuboid.transform->position_);
+                    
+                    double vn = Vector3D::dot(vn2 - sphere.rigidbody->velocity,contact.worldNormal);
+                    double e = 0.5 * (sphere.rigidbody->elasticity + cuboid.rigidbody->elasticity);
+                    contact.targetNormalVelocity = vn > bounceThreshold ? -e * vn: 0.0;
+                    
+                    contactManifold.contacts.push_back(contact);
                     contactManifolds.push_back(contactManifold);
+                    
                 }
             }
             else
