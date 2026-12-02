@@ -823,7 +823,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             if(minPenetrationIndex==0 || minPenetrationIndex==3) //x face
             {
                 if(negativeNormal)refFaceMax.x_*=-1.0f;
-                    else refFaceMin.x_*=-1.0f;
+                else refFaceMin.x_*=-1.0f;
                 refFace.vx[0] = Vector3D(refFaceMin.x_,refFaceMin.y_,refFaceMin.z_);
                 refFace.vx[1] = Vector3D(refFaceMin.x_,refFaceMax.y_,refFaceMin.z_);
                 refFace.vx[2] = Vector3D(refFaceMin.x_,refFaceMax.y_,refFaceMax.z_);
@@ -832,7 +832,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             else if(minPenetrationIndex==1 || minPenetrationIndex==4) //y face
             {
                 if(negativeNormal)refFaceMax.y_*=-1.0f;
-                    else refFaceMin.y_*=-1.0f;
+                else refFaceMin.y_*=-1.0f;
                 refFace.vx[0] = Vector3D(refFaceMin.x_,refFaceMin.y_,refFaceMin.z_);
                 refFace.vx[1] = Vector3D(refFaceMax.x_,refFaceMin.y_,refFaceMin.z_);
                 refFace.vx[2] = Vector3D(refFaceMax.x_,refFaceMin.y_,refFaceMax.z_);
@@ -841,7 +841,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             else //z face
             {
                 if(negativeNormal)refFaceMax.z_*=-1.0f;
-                    else refFaceMin.z_*=-1.0f;
+                else refFaceMin.z_*=-1.0f;
                 refFace.vx[0] = Vector3D(refFaceMin.x_,refFaceMin.y_,refFaceMin.z_);
                 refFace.vx[1] = Vector3D(refFaceMin.x_,refFaceMax.y_,refFaceMin.z_);
                 refFace.vx[2] = Vector3D(refFaceMax.x_,refFaceMax.y_,refFaceMin.z_);
@@ -862,7 +862,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             if(incidentOutwardsNormal.x_!=0) //x face
             {
                 if(incidentOutwardsNormal.x_<0)incFaceMax.x_*=-1.0f;
-                    else incFaceMin.x_*=-1.0f;
+                else incFaceMin.x_*=-1.0f;
                 incFace.vx[0] = Vector3D(incFaceMin.x_,incFaceMin.y_,incFaceMin.z_);
                 incFace.vx[1] = Vector3D(incFaceMin.x_,incFaceMax.y_,incFaceMin.z_);
                 incFace.vx[2] = Vector3D(incFaceMin.x_,incFaceMax.y_,incFaceMax.z_);
@@ -871,7 +871,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             else if(incidentOutwardsNormal.y_!=0) //y face
             {
                 if(incidentOutwardsNormal.y_<0)incFaceMax.y_*=-1.0f;
-                    else incFaceMin.y_*=-1.0f;
+                else incFaceMin.y_*=-1.0f;
                 incFace.vx[0] = Vector3D(incFaceMin.x_,incFaceMin.y_,incFaceMin.z_);
                 incFace.vx[1] = Vector3D(incFaceMax.x_,incFaceMin.y_,incFaceMin.z_);
                 incFace.vx[2] = Vector3D(incFaceMax.x_,incFaceMin.y_,incFaceMax.z_);
@@ -880,7 +880,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             else //z face
             {
                 if(incidentOutwardsNormal.z_<0)incFaceMax.z_*=-1.0f;
-                    else incFaceMin.z_*=-1.0f;
+                else incFaceMin.z_*=-1.0f;
                 incFace.vx[0] = Vector3D(incFaceMin.x_,incFaceMin.y_,incFaceMin.z_);
                 incFace.vx[1] = Vector3D(incFaceMin.x_,incFaceMax.y_,incFaceMin.z_);
                 incFace.vx[2] = Vector3D(incFaceMax.x_,incFaceMax.y_,incFaceMin.z_);
@@ -888,339 +888,15 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             }
             
             //convert incident face to reference face coords
-       
+            
             incFace = incFace * coordRotation + coordTranslation;
-
+            
             //we have our two faces: send them for Sutherland-Hodgman clipping
             
             
-            clipSutherlandHodgman(refFace, incFace, referenceOutwardsNormal, incidentOutwardsNormal * coordRotation, refWorld, refPosition);
-        
+            contacts = clipSutherlandHodgman(refFace, incFace, referenceOutwardsNormal, incidentOutwardsNormal * coordRotation, refWorld, refPosition);
             
-            
-            
-            
-            
-            // count zeroes to figure out whether normal is perpendicular with one or more cuboid2 axes
-            int countZeroes = 0;
-            
-            bool zeroX = (std::abs(normal2.x_)<1e-6);
-            bool zeroY = (std::abs(normal2.y_)<1e-6);
-            bool zeroZ = (std::abs(normal2.z_)<1e-6);
-            
-            
-            if(zeroX) countZeroes++;
-            if(zeroY) countZeroes++;
-            if(zeroZ) countZeroes++;
-            
-            if(countZeroes==0) //vertex collision
-            {
-                if(minPenetrationIndex>2) //means that it is a cuboid2 face collision, which is opposite to the code below
-                {
-                    std::cout << "RECURSION!" << std::endl;
-                    auto contact = cuboid2.isColliding(cuboid1); //so call the function the other way round
-                    contact[0].worldNormal = contact[0].worldNormal * -1.0f;
-                    return contact;
-                }
-                
-                Vector3D vertex = Vector3D(cuboid2.halfEdge.x_ * (normal2.x_>0?1.0f:-1.0f),
-                                           cuboid2.halfEdge.y_ * (normal2.y_>0?1.0f:-1.0f),
-                                           cuboid2.halfEdge.z_ * (normal2.z_>0?1.0f:-1.0f));
-                Vector3D solution2 = vertex + normal2 * -minPenetration;
-                Vector3D solution2World = cuboid2.p + solution2 * R2;
-                Vector3D solution1 = solution2 * R2inR1 + p1p2inR1;
-                
-                std::cout << "Collision with cuboid 2 vertex: " << vertex << std::endl;
-                std::cout << "Cuboid 2 solution: " << solution2 << std::endl;
-                std::cout << "Cuboid 1 solution: " << solution1 << std::endl;
-                std::cout << "World solution: " << solution2World << std::endl;
-                
-                Contact contactA;
-                contactA.worldLocation = solution2World;
-                contactA.worldNormal = (minPenetrationNormal * R1) * -1.0f; //reverse to align with convention in contact solver
-                contactA.penetrationDepth = minPenetration;
-                contacts.push_back(contactA);
-                
-            }
-            
-            if(countZeroes==1) //edge collision
-            {
-                if(minPenetrationIndex>2) //means that it is a cuboid2 face collision, which is opposite to the code below
-                {
-                    std::cout << "RECURSION!" << std::endl;
-                    auto contact = cuboid2.isColliding(cuboid1); //so call the function the other way round
-                    for(auto &c: contact)c.worldNormal = c.worldNormal * -1.0f;
-                    return contact;
-                }
-                
-                //calculate vertices of cuboid2 edge based on direction of normal
-                Vector3D vertex1 = Vector3D(cuboid2.halfEdge.x_ * (normal2.x_>0?1.0f:-1.0f),
-                                           cuboid2.halfEdge.y_ * (normal2.y_>0?1.0f:-1.0f),
-                                           cuboid2.halfEdge.z_ * (normal2.z_>0?1.0f:-1.0f));
-                Vector3D vertex2 = vertex1;
-                
-                if(zeroX){vertex1.x_ = cuboid2.halfEdge.x_;vertex2.x_ = -cuboid2.halfEdge.x_;} //normal is perpendicular to cuboid2 x axis
-                if(zeroY){vertex1.y_ = cuboid2.halfEdge.y_;vertex2.y_=-cuboid2.halfEdge.y_;}
-                if(zeroZ){vertex1.z_ = cuboid2.halfEdge.z_;vertex2.z_=-cuboid2.halfEdge.z_;}
-
-                std::cout << "Collision with cuboid 2 edge from: " << vertex1 << " to " << vertex2 << std::endl;
-
-                //construct cuboid1 face to get contact points
-                
-                auto faceMax = cuboid1.halfEdge;
-                auto faceMin = faceMax * -1.0f;
-                
-                if(minPenetrationIndex==0) //x face
-                {
-                    if(negativeNormal)faceMax.x_*=-1.0f;
-                        else faceMin.x_*=-1.0f;
-                }
-                else if(minPenetrationIndex==1) //y face
-                {
-                    if(negativeNormal)faceMax.y_*=-1.0f;
-                        else faceMin.y_*=-1.0f;
-                }
-                else if(minPenetrationIndex==2) //z face
-                {
-                    if(negativeNormal)faceMax.z_*=-1.0f;
-                        else faceMin.z_*=-1.0f;
-                }
-                
-                //min + max extent of face, convert to cuboid2 coords
-                faceMin = faceMin * R1inR2 - p1p2inR2;
-                faceMax = faceMax * R1inR2 - p1p2inR2;
-                
-                //clamp edge vertices to extent of face
-                vertex1 = Vector3D::clamp(vertex1, faceMin, faceMax);
-                vertex2 = Vector3D::clamp(vertex2, faceMin, faceMax);
-                
-                //translate clamped vertices halfway back to zero penetration
-                vertex1 = vertex1 - normal2 * minPenetration * 0.5f;
-                vertex2 = vertex2 - normal2 * minPenetration * 0.5f;
-                
-                std::cout << "Contact points (cuboid 2 coords): " << vertex1 << " and " << vertex2 << std::endl;
-
-                auto vertex1Cuboid1 = vertex1 * R2inR1 + p1p2inR1;
-                auto vertex2Cuboid1 = vertex2 * R2inR1 + p1p2inR1;
-                
-                std::cout << "Contact points (cuboid 1 coords): " << vertex1Cuboid1 << " and " << vertex2Cuboid1 << std::endl;
-
-                Contact contactA;
-                contactA.worldLocation = cuboid2.p + vertex1 * R2;
-                contactA.worldNormal = (minPenetrationNormal * R1) * -1.0f; //reverse to align with convention in contact solver
-                contactA.penetrationDepth = minPenetration;
-                Contact contactB;
-                contactB.worldLocation = cuboid2.p + vertex2 * R2;
-                contactB.worldNormal = (minPenetrationNormal * R1) * -1.0f; //reverse to align with convention in contact solver
-                contactB.penetrationDepth = minPenetration;
-                
-                std::cout << "Contacts (world coords)" << contactA.worldLocation << contactB.worldLocation << std::endl;
-                
-                contacts.push_back(contactA);
-                contacts.push_back(contactB);
-            }
-            
-            if(countZeroes==2) //face collision
-            {
-                std::cout << "face to face collision!" << std::endl;
-                
-                Vector3D contact1,contact2,contact3,contact4;
-                
-                //construct cuboid faces in local coords initially
-                auto faceA1 = cuboid1.halfEdge;
-                auto faceB1 = faceA1 * -1.0f;
-                auto faceC1 = faceA1;
-                auto faceD1 = faceB1;
-                
-                faceA1.print("A1 Check");
-                faceB1.print("B1 Check");
-                
-                auto faceA2 = cuboid2.halfEdge;
-                auto faceB2 = faceA2 * -1.0f;
-                auto faceC2 = faceA2;
-                auto faceD2 = faceB2;
-                
-                //construct cuboid2 first
-                
-                auto xdot = (Vector3D::dot(minPenetrationNormal2,Vector3D(1.0f,0.0f,0.0f)));
-                auto ydot = (Vector3D::dot(minPenetrationNormal2,Vector3D(0.0f,1.0f,0.0f)));
-                auto zdot = (Vector3D::dot(minPenetrationNormal2,Vector3D(0.0f,0.0f,1.0f)));
-                
-                if(abs(xdot)==std::max({abs(xdot),abs(ydot),abs(zdot)}))
-                {
-                    if(xdot!=abs(xdot))
-                    {
-                        faceA2.x_*=-1.0f; faceC2.x_*=-1.0f; faceB2.z_*=-1.0f;faceC2.z_*=-1.0f;
-                    }
-                    else
-                    {
-                        faceB2.x_*=-1.0f; faceD2.x_*=-1.0f; faceC2.z_*=-1.0f;faceD2.z_*=-1.0f;
-                    }
-                }
-                
-                if(abs(ydot)==std::max({abs(xdot),abs(ydot),abs(zdot)}))
-                {
-                    if(ydot!=abs(ydot))
-                    {
-                        faceA2.y_*=-1.0f; faceC2.y_*=-1.0f; faceB2.z_*=-1.0f;faceC2.z_*=-1.0f;
-                    }
-                    else
-                    {
-                        faceB2.y_*=-1.0f; faceD2.y_*=-1.0f; faceC2.z_*=-1.0f;faceD2.z_*=-1.0f;
-                    }
-                }
-                
-                if(abs(zdot)==std::max({abs(xdot),abs(ydot),abs(zdot)}))
-                {
-                    if(zdot!=abs(zdot))
-                    {
-                        faceA2.z_*=-1.0f; faceC2.z_*=-1.0f; faceB2.y_*=-1.0f;faceC2.y_*=-1.0f;
-                    }
-                    else
-                    {
-                        faceB2.z_*=-1.0f; faceD2.z_*=-1.0f; faceC2.y_*=-1.0f;faceD2.y_*=-1.0f;
-                    }
-                }
-                
-                std::cout << "Cuboid 2 face (own coords): " << faceA2 << faceB2 << faceC2 << faceD2 << std::endl;
-                faceA2 = faceA2 * R2inR1 + p1p2inR1;
-                faceB2 = faceB2 * R2inR1 + p1p2inR1;
-                faceC2 = faceC2 * R2inR1 + p1p2inR1;
-                faceD2 = faceD2 * R2inR1 + p1p2inR1;
-                std::cout << "Cuboid 2 face (c1 coords): " << faceA2 << faceB2 << faceC2 << faceD2 << std::endl;
-                
-                //now cuboid 1
-                
-                if(minPenetrationIndex==0) //x face of cuboid1
-                {
-                    if(negativeNormal)
-                    {
-                        faceA1.x_*=-1.0f; faceC1.x_*=-1.0f; faceB1.z_*=-1.0f;faceC1.z_*=-1.0f;
-                    }
-                    else
-                    {
-                        faceB1.x_*=-1.0f; faceD1.x_*=-1.0f; faceC1.z_*=-1.0f;faceD1.z_*=-1.0f;
-                    }
-                    
-                    std::cout << "Cuboid 1 face (own coords): " << faceA1 << faceB1 << faceC1 << faceD1 << std::endl;
-                    
-                    //clamp faces to each other
-                    
-                    auto minY1 = std::min({faceA1.y_,faceB1.y_,faceC1.y_,faceD1.y_});
-                    auto minZ1 = std::min({faceA1.z_,faceB1.z_,faceC1.z_,faceD1.z_});
-                    auto maxY1 = std::max({faceA1.y_,faceB1.y_,faceC1.y_,faceD1.y_});
-                    auto maxZ1 = std::max({faceA1.z_,faceB1.z_,faceC1.z_,faceD1.z_});
-                    
-                    auto minY2 = std::min({faceA2.y_,faceB2.y_,faceC2.y_,faceD2.y_});
-                    auto minZ2 = std::min({faceA2.z_,faceB2.z_,faceC2.z_,faceD2.z_});
-                    auto maxY2 = std::max({faceA2.y_,faceB2.y_,faceC2.y_,faceD2.y_});
-                    auto maxZ2 = std::max({faceA2.z_,faceB2.z_,faceC2.z_,faceD2.z_});
-                    
-                    contact1 = Vector3D(0.5f*(faceA1.x_+faceA2.x_),std::max(minY1,minY2),std::max(minZ1,minZ2));
-                    contact2 = Vector3D(0.5f*(faceA1.x_+faceA2.x_),std::max(minY1,minY2),std::min(maxZ1,maxZ2));
-                    contact3 = Vector3D(0.5f*(faceA1.x_+faceA2.x_),std::min(maxY1,maxY2),std::min(maxZ1,maxZ2));
-                    contact4 = Vector3D(0.5f*(faceA1.x_+faceA2.x_),std::min(maxY1,maxY2),std::max(minZ1,minZ2));
-                    
-                }
-                else if(minPenetrationIndex==1) //y face of cuboid1
-                {
-                    if(negativeNormal)
-                    {
-                        faceA1.y_*=-1.0f; faceC1.y_*=-1.0f; faceB1.z_*=-1.0f;faceC1.z_*=-1.0f;
-                    }
-                    else
-                    {
-                        faceB1.y_*=-1.0f; faceD1.y_*=-1.0f; faceC1.z_*=-1.0f;faceD1.z_*=-1.0f;
-                    }
-                    
-                    std::cout << "Cuboid 1 face (own coords): " << faceA1 << faceB1 << faceC1 << faceD1 << std::endl;
-                    
-                    //clamp faces to each other
-                    
-                    auto minX1 = std::min({faceA1.x_,faceB1.x_,faceC1.x_,faceD1.x_});
-                    auto minZ1 = std::min({faceA1.z_,faceB1.z_,faceC1.z_,faceD1.z_});
-                    auto maxX1 = std::max({faceA1.x_,faceB1.x_,faceC1.x_,faceD1.x_});
-                    auto maxZ1 = std::max({faceA1.z_,faceB1.z_,faceC1.z_,faceD1.z_});
-                    
-                    auto minX2 = std::min({faceA2.x_,faceB2.x_,faceC2.x_,faceD2.x_});
-                    auto minZ2 = std::min({faceA2.z_,faceB2.z_,faceC2.z_,faceD2.z_});
-                    auto maxX2 = std::max({faceA2.x_,faceB2.x_,faceC2.x_,faceD2.x_});
-                    auto maxZ2 = std::max({faceA2.z_,faceB2.z_,faceC2.z_,faceD2.z_});
-                    
-                    contact1 = Vector3D(std::max(minX1,minX2),0.5f*(faceA1.y_+faceA2.y_),std::max(minZ1,minZ2));
-                    contact2 = Vector3D(std::max(minX1,minX2),0.5f*(faceA1.y_+faceA2.y_),std::min(maxZ1,maxZ2));
-                    contact3 = Vector3D(std::min(maxX1,maxX2),0.5f*(faceA1.y_+faceA2.y_),std::min(maxZ1,maxZ2));
-                    contact4 = Vector3D(std::min(maxX1,maxX2),0.5f*(faceA1.y_+faceA2.y_),std::max(minZ1,minZ2));
-                }
-                else if(minPenetrationIndex==2) //z face of cuboid1
-                {
-                    if(negativeNormal)
-                    {
-                        faceA1.z_*=-1.0f; faceC1.z_*=-1.0f; faceB1.y_*=-1.0f;faceC1.y_*=-1.0f;
-                    }
-                    else
-                    {
-                        faceB1.z_*=-1.0f; faceD1.z_*=-1.0f; faceC1.y_*=-1.0f;faceD1.y_*=-1.0f;
-                    }
-                    
-                    std::cout << "Cuboid 1 face (own coords): " << faceA1 << faceB1 << faceC1 << faceD1 << std::endl;
-                    
-                    //clamp faces to each other
-                    
-                    auto minY1 = std::min({faceA1.y_,faceB1.y_,faceC1.y_,faceD1.y_});
-                    auto minX1 = std::min({faceA1.x_,faceB1.x_,faceC1.x_,faceD1.x_});
-                    auto maxY1 = std::max({faceA1.y_,faceB1.y_,faceC1.y_,faceD1.y_});
-                    auto maxX1 = std::max({faceA1.x_,faceB1.x_,faceC1.x_,faceD1.x_});
-                    
-                    auto minY2 = std::min({faceA2.y_,faceB2.y_,faceC2.y_,faceD2.y_});
-                    auto minX2 = std::min({faceA2.x_,faceB2.x_,faceC2.x_,faceD2.x_});
-                    auto maxY2 = std::max({faceA2.y_,faceB2.y_,faceC2.y_,faceD2.y_});
-                    auto maxX2 = std::max({faceA2.x_,faceB2.x_,faceC2.x_,faceD2.x_});
-                    
-                    contact1 = Vector3D(std::max(minX1,minX2),std::max(minY1,minY2),0.5f*(faceA1.z_+faceA2.z_));
-                    contact2 = Vector3D(std::max(minX1,minX2),std::min(maxY1,maxY2),0.5f*(faceA1.z_+faceA2.z_));
-                    contact3 = Vector3D(std::min(maxX1,maxX2),std::min(maxY1,maxY2),0.5f*(faceA1.z_+faceA2.z_));
-                    contact4 = Vector3D(std::min(maxX1,maxX2),std::max(minY1,minY2),0.5f*(faceA1.z_+faceA2.z_));
-                }
-                
-                std::cout << "Clamped contacts (cuboid1 coords)" << contact1 << contact2 << contact3 << contact4 << std::endl;
-                
-                //now convert to world coords
-                
-                contact1 = contact1 * R1 + cuboid1.p;
-                contact2 = contact2 * R1 + cuboid1.p;
-                contact3 = contact3 * R1 + cuboid1.p;
-                contact4 = contact4 * R1 + cuboid1.p;
-                
-                Contact contactA;
-                contactA.worldLocation = contact1;
-                contactA.worldNormal = (minPenetrationNormal * R1) * -1.0f; //reverse to align with convention in contact solver
-                contactA.penetrationDepth = minPenetration;
-                Contact contactB;
-                contactB.worldLocation = contact2;
-                contactB.worldNormal = (minPenetrationNormal * R1) * -1.0f; //reverse to align with convention in contact solver
-                contactB.penetrationDepth = minPenetration;
-                Contact contactC;
-                contactC.worldLocation = contact3;
-                contactC.worldNormal = (minPenetrationNormal * R1) * -1.0f; //reverse to align with convention in contact solver
-                contactC.penetrationDepth = minPenetration;
-                Contact contactD;
-                contactD.worldLocation = contact4;
-                contactD.worldNormal = (minPenetrationNormal * R1) * -1.0f; //reverse to align with convention in contact solver
-                contactD.penetrationDepth = minPenetration;
-                
-                std::cout << "Contacts (world coords)" << contactA.worldLocation << contactB.worldLocation << contactC.worldLocation << contactD.worldLocation << std::endl;
-                
-                contacts.push_back(contactA);
-                contacts.push_back(contactB);
-                contacts.push_back(contactC);
-                contacts.push_back(contactD);
-                
-            }
         }
-    
-    
-    
     
     }
     
@@ -1229,14 +905,9 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
 
 
 
-ContactManifold Cuboid::clipSutherlandHodgman(const Face& refFace, const Face& incFace, Vector3D refOutwardNormal, Vector3D incOutwardNormal, Matrix3x3 refWorld, Vector3D refPos)
+std::vector<Contact> Cuboid::clipSutherlandHodgman(const Face& refFace, const Face& incFace, Vector3D refOutwardNormal, Vector3D incOutwardNormal, Matrix3x3 refWorld, Vector3D refPos)
 {
-    ContactManifold manifold;
-    std::cout << "Sutherland Hodgson" << std::endl;
-    refFace.print("RefFace");
-    incFace.print("IncFace");
-    refOutwardNormal.print("RefNormal");
-    incOutwardNormal.print("IncNormal");
+    std::vector<Contact> contacts;
     
     //construct planes from edges of reference face and initialise clipped vertex vector
     
@@ -1256,10 +927,8 @@ ContactManifold Cuboid::clipSutherlandHodgman(const Face& refFace, const Face& i
     //iterate over the edges of the reference face
     for(auto& plane: refEdgePlanes)
     {
-        clippedVertices.push_back(clippedVertices[0]); //just to make the final point have somewhere to go
+        if(clippedVertices.size()>0)clippedVertices.push_back(clippedVertices[0]); //just to make the final point have somewhere to go
         clippedVerticesNew.clear();
-        std::cout << "new plane" << std::endl;
-        std::cout << plane.point << std::endl;
         
         //iterate over the clipped vertex list
         for(int i = 0; i + 1 < clippedVertices.size(); i++)
@@ -1270,8 +939,6 @@ ContactManifold Cuboid::clipSutherlandHodgman(const Face& refFace, const Face& i
             auto p1In = plane.pointIsBelow(currentPoint);
             auto p2In = plane.pointIsBelow(nextPoint);
             
-            currentPoint.print("Current point");
-            nextPoint.print("Next point");
             std::cout << p1In << ":" << p2In << std::endl;
             
             //calculate intersection
@@ -1297,7 +964,6 @@ ContactManifold Cuboid::clipSutherlandHodgman(const Face& refFace, const Face& i
     
     for(auto vertex: clippedVertices)
     {
-        vertex.print("Clipped vertex: ");
         auto penetration = Vector3D::dot(refFace.vx[0],refOutwardNormal) - Vector3D::dot(vertex,refOutwardNormal);
         if(penetration>maxPenetration)maxPenetration=penetration;
         std::cout << penetration << std::endl;
@@ -1309,11 +975,12 @@ ContactManifold Cuboid::clipSutherlandHodgman(const Face& refFace, const Face& i
         if(penetration==maxPenetration)
         {
             Contact contact;
-            contact.worldNormal = refOutwardNormal * refWorld;
+            contact.worldNormal = refOutwardNormal * refWorld * -1.0f; //flip to be consistent with solver
             contact.worldLocation = vertex + (refOutwardNormal * penetration * 0.5f);
-            manifold.contacts.push_back(contact);
+            contact.penetrationDepth = penetration;
+            contacts.push_back(contact);
         }
     }
 
-    return manifold;
+    return contacts;
 }

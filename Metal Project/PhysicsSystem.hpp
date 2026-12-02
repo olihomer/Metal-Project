@@ -93,7 +93,7 @@ struct Cuboid
     Vector3D halfEdge{};
     Quaternion rotation{};
     std::vector<Contact> isColliding(Cuboid& cuboid2);
-    ContactManifold clipSutherlandHodgman(const Face& refFace, const Face& incFace, Vector3D refOutwardNormal, Vector3D incOutwardNormal, Matrix3x3 refWorld, Vector3D refPos);
+    std::vector<Contact> clipSutherlandHodgman(const Face& refFace, const Face& incFace, Vector3D refOutwardNormal, Vector3D incOutwardNormal, Matrix3x3 refWorld, Vector3D refPos);
 
 
 };
