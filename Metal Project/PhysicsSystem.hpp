@@ -66,9 +66,19 @@ struct ForceAccumulator
     Vector3Dd netTorque{};
 };
 
+struct Face
+{
+    std::array<Vector3D,4> vx;
+    Face() = default;
+    Face(Vector3D v1, Vector3D v2, Vector3D v3, Vector3D v4){vx[0]=v1;vx[1]=v2;vx[2]=v3;vx[3]=v4;}
+    Face operator*(const Matrix3x3& mat){return Face(vx[0]*mat,vx[1]*mat,vx[2]*mat,vx[3]*mat);}
+    Face operator+(const Vector3D& v){return Face(vx[0]+v,vx[1]+v,vx[2]+v,vx[3]+v);}
+    void print(std::string comment) const{vx[0].print(comment+" p0");vx[1].print(comment+" p1");vx[2].print(comment+" p2");vx[3].print(comment+" p3");}
+};
+
 struct Plane
 {
-    Plane(Vector3D p, Vector3D n){point = p; normal = n.getNormalized();}
+    Plane(Vector3D p=Vector3D(0,0,0), Vector3D n=Vector3D(0,0,0)){point = p; normal = n.getNormalized();}
     Vector3D point{};
     Vector3D normal{};
     bool pointIsAbove(Vector3D x){return(Vector3D::dot(x-point,normal)>0);}
@@ -83,6 +93,8 @@ struct Cuboid
     Vector3D halfEdge{};
     Quaternion rotation{};
     std::vector<Contact> isColliding(Cuboid& cuboid2);
+    ContactManifold clipSutherlandHodgman(const Face& refFace, const Face& incFace, Vector3D refOutwardNormal, Vector3D incOutwardNormal, Matrix3x3 refWorld, Vector3D refPos);
+
 
 };
 

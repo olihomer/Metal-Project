@@ -69,7 +69,7 @@ public:
     float mu = 0.8f;
     float muSpin = 0.8f;
     float muRoll = 0.02f;
-    float elasticity = 0.8f;
+    float elasticity = 0.5f;
     void setCollider(ColliderType type, float r = 0, float x = 0, float y = 0, float z = 0){collider_=  Collider(type,r,x,y,z);}
     Collider collider_{ColliderType::None};
     MotionType motionType_ = MotionType::Dynamic;

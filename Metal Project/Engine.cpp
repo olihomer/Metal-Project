@@ -23,7 +23,7 @@ void Engine::RunApp()
     std::vector<ECS::Handle<ECS::Entity>> entities;
     entities.resize(50);
     
-    for(int i = 0; i < 1; i++)
+    for(int i = 0; i < 2; i++)
     {
         entities[i] = world_.newEntity("Entity");
         world_.addComponent<Mesh>(entities[i],getMeshReference("cuboid"));
@@ -36,28 +36,28 @@ void Engine::RunApp()
 
     
     world_.addComponent<Transform>(entities[0],Vector3D(0,6.0f,0));
-    //world_.addComponent<Transform>(entities[1],Vector3D(0,12.0f,10));
+    world_.addComponent<Transform>(entities[1],Vector3D(0,12.0f,00));
     world_.addComponent<Transform>(entities[2],Vector3D(10.0f,1.0f,0));
     
 
     auto* trans1 = world_.getComponent<Transform>(entities[0]);
-    //auto* trans2 = world_.getComponent<Transform>(entities[1]);
+    auto* trans2 = world_.getComponent<Transform>(entities[1]);
     
-    trans1->rotation_.setRotationAroundAxis(90 * DEG_RAD, Vector3D(0,1,0));
-    //trans2->rotation_.setRotationAroundAxis(0 * DEG_RAD, Vector3D(0,0,0));
+    trans1->rotation_.setRotationAroundAxis(90 * DEG_RAD, Vector3D(1,1,0));
+    trans2->rotation_.setRotationAroundAxis(0 * DEG_RAD, Vector3D(0,0,0));
     
     auto* rb1 = world_.getComponent<RigidBody>(entities[0]);
-    //auto* rb2 = world_.getComponent<RigidBody>(entities[1]);
+    auto* rb2 = world_.getComponent<RigidBody>(entities[1]);
     auto* rb3 = world_.getComponent<RigidBody>(entities[2]);
 
     
     rb1->setCollider(ColliderType::Cuboid,0,1.0f,2.0f,3.0f);
-    //rb2->setCollider(ColliderType::Cuboid,0,1.0f,2.0f,3.0f);
+    rb2->setCollider(ColliderType::Cuboid,0,1.0f,2.0f,3.0f);
     rb3->setCollider(ColliderType::Sphere,1.0f);
 
     
     rb1->velocity = Vector3D(0,0.0f,0);
-    //rb2->velocity = Vector3D(0,0,0);
+    rb2->velocity = Vector3D(0,0,0);
     rb3->velocity = Vector3D(-5.0f,0,0);
     
     auto groundPlane = world_.newEntity("Ground");

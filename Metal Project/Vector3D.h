@@ -46,7 +46,7 @@
             return out;
         }
 
-		Vector3D operator+(const Vector3D& vector)
+		Vector3D operator+(const Vector3D& vector) const
 		{
 			Vector3D sum;
 			sum.x_ = vector.x_ + x_;
@@ -71,7 +71,7 @@
             return *this;
         }
         
-		Vector3D operator-(const Vector3D& vector)
+		Vector3D operator-(const Vector3D& vector) const
 		{
 			Vector3D diff;
 			diff.x_ = x_ - vector.x_;
@@ -80,7 +80,7 @@
 			return diff;
 		}
 
-		Vector3D operator*(const float& f)
+		Vector3D operator*(const float& f) const
 		{
 			Vector3D mult;
 			mult.x_ = x_ * f;
@@ -134,7 +134,7 @@
             return norm;
         }
         
-        void print(std::string comment)
+        void print(std::string comment) const
         {
             std::cout << comment << ": " << x_ << "," << y_ << "," << z_ << std::endl;
         }
