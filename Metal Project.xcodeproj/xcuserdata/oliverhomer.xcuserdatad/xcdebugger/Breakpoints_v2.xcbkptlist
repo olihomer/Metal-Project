@@ -91,8 +91,8 @@
             filePath = "Metal Project/PhysicsSystem.cpp"
             startingColumnNumber = "9223372036854775807"
             endingColumnNumber = "9223372036854775807"
-            startingLineNumber = "32"
-            endingLineNumber = "32"
+            startingLineNumber = "31"
+            endingLineNumber = "31"
             landmarkName = "PhysicsSystem::updatePhysics(world, dt)"
             landmarkType = "7">
          </BreakpointContent>
@@ -101,22 +101,6 @@
          BreakpointExtensionID = "Xcode.Breakpoint.FileBreakpoint">
          <BreakpointContent
             uuid = "255CBB18-268A-4B88-AB1E-4B61E3255E06"
-            shouldBeEnabled = "No"
-            ignoreCount = "0"
-            continueAfterRunningActions = "No"
-            filePath = "Metal Project/PhysicsSystem.cpp"
-            startingColumnNumber = "9223372036854775807"
-            endingColumnNumber = "9223372036854775807"
-            startingLineNumber = "337"
-            endingLineNumber = "337"
-            landmarkName = "PhysicsSystem::detectCollisions(world)"
-            landmarkType = "7">
-         </BreakpointContent>
-      </BreakpointProxy>
-      <BreakpointProxy
-         BreakpointExtensionID = "Xcode.Breakpoint.FileBreakpoint">
-         <BreakpointContent
-            uuid = "2E9CAB7C-D47F-4BE7-8056-BD5BDC102F5C"
             shouldBeEnabled = "No"
             ignoreCount = "0"
             continueAfterRunningActions = "No"
@@ -132,6 +116,22 @@
       <BreakpointProxy
          BreakpointExtensionID = "Xcode.Breakpoint.FileBreakpoint">
          <BreakpointContent
+            uuid = "2E9CAB7C-D47F-4BE7-8056-BD5BDC102F5C"
+            shouldBeEnabled = "No"
+            ignoreCount = "0"
+            continueAfterRunningActions = "No"
+            filePath = "Metal Project/PhysicsSystem.cpp"
+            startingColumnNumber = "9223372036854775807"
+            endingColumnNumber = "9223372036854775807"
+            startingLineNumber = "341"
+            endingLineNumber = "341"
+            landmarkName = "PhysicsSystem::detectCollisions(world)"
+            landmarkType = "7">
+         </BreakpointContent>
+      </BreakpointProxy>
+      <BreakpointProxy
+         BreakpointExtensionID = "Xcode.Breakpoint.FileBreakpoint">
+         <BreakpointContent
             uuid = "AD580CFE-E3AA-4240-B678-EE3CB685FF96"
             shouldBeEnabled = "No"
             ignoreCount = "0"
@@ -139,8 +139,8 @@
             filePath = "Metal Project/PhysicsSystem.cpp"
             startingColumnNumber = "9223372036854775807"
             endingColumnNumber = "9223372036854775807"
-            startingLineNumber = "383"
-            endingLineNumber = "383"
+            startingLineNumber = "385"
+            endingLineNumber = "385"
             landmarkName = "PhysicsSystem::detectCollisions(world)"
             landmarkType = "7">
          </BreakpointContent>
@@ -155,24 +155,8 @@
             filePath = "Metal Project/PhysicsSystem.cpp"
             startingColumnNumber = "9223372036854775807"
             endingColumnNumber = "9223372036854775807"
-            startingLineNumber = "959"
-            endingLineNumber = "959"
-            landmarkName = "Cuboid::clipSutherlandHodgman(refFace, incFace, refOutwardNormal, incOutwardNormal, refWorld, refPos)"
-            landmarkType = "7">
-         </BreakpointContent>
-      </BreakpointProxy>
-      <BreakpointProxy
-         BreakpointExtensionID = "Xcode.Breakpoint.FileBreakpoint">
-         <BreakpointContent
-            uuid = "2AC904D3-1CF1-4438-AC95-A46FB226411D"
-            shouldBeEnabled = "No"
-            ignoreCount = "0"
-            continueAfterRunningActions = "No"
-            filePath = "Metal Project/PhysicsSystem.cpp"
-            startingColumnNumber = "9223372036854775807"
-            endingColumnNumber = "9223372036854775807"
-            startingLineNumber = "967"
-            endingLineNumber = "967"
+            startingLineNumber = "979"
+            endingLineNumber = "979"
             landmarkName = "Cuboid::clipSutherlandHodgman(refFace, incFace, refOutwardNormal, incOutwardNormal, refWorld, refPos)"
             landmarkType = "7">
          </BreakpointContent>

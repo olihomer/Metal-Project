@@ -22,7 +22,6 @@ void PhysicsSystem::updatePhysics(World& world, double dt)
     if(contactManifolds_.size()>0)
     {
         solveContactsIterator(world, contactManifolds_, dt, 10);
-        std::cout << "\n--- Penetration Check ---" << std::endl;
     }
     
     for(int i=0; i<4; i++)
@@ -152,16 +151,18 @@ void PhysicsSystem::correctPenetrations(World &world, std::vector<ContactManifol
     {
         if(!contactManifold.contacts.size())continue;
         auto& contact = contactManifold.deepestContact();
-        if(showDebug || true) std::cout << "Penetration to correct: " << contact.penetrationDepth << " along normal " << contact.worldNormal << std::endl;
-        if(contact.penetrationDepth<=0.0){std::cout<<"Skipping zero penetration"<<std::endl;continue;}
+        if(showDebug) std::cout << "Penetration to correct: " << contact.penetrationDepth << " along normal " << contact.worldNormal << std::endl;
+        if(contact.penetrationDepth<=0.0)continue;
         auto* rb1 = contact.entity1.rigidbody;
         auto* rb2 = contact.entity2.rigidbody;
         auto* trans1 = contact.entity1.transform;
         auto* trans2 = contact.entity2.transform;
         
-        trans1->position_.print("Position 1 before");
-        trans2->position_.print("Position 2 before");
-        std::cout << "Delta mag before " << (trans2->position_-trans1->position_).magnitude() << std::endl;
+        if(showDebug){
+            trans1->position_.print("Position 1 before");
+            trans2->position_.print("Position 2 before");
+            std::cout << "Delta mag before " << (trans2->position_-trans1->position_).magnitude() << std::endl;
+        }
         
         auto adjustedPenetration = correctionFactor * std::max(0.0, contact.penetrationDepth - slop);
         
@@ -177,12 +178,13 @@ void PhysicsSystem::correctPenetrations(World &world, std::vector<ContactManifol
         trans1->position_ = trans1->position_ + correctionVector1;
         trans2->position_ = trans2->position_ + correctionVector2;
         
-        correctionVector1.print("Correction 1");
-        correctionVector2.print("Correction 2");
-        trans1->position_.print("Position 1 after");
-        trans2->position_.print("Position 2 after");
-        std::cout << "Delta mag after " << (trans2->position_-trans1->position_).magnitude() << std::endl;
-
+        if(showDebug){
+            correctionVector1.print("Correction 1");
+            correctionVector2.print("Correction 2");
+            trans1->position_.print("Position 1 after");
+            trans2->position_.print("Position 2 after");
+            std::cout << "Delta mag after " << (trans2->position_-trans1->position_).magnitude() << std::endl;
+        }
         
     }
 }
@@ -692,10 +694,12 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
     {
         auto minPenetrationNormal2 = minPenetrationNormal * R1inR2 * -1.0f;
 
-        std::cout << "\nMinimum penetration = " << minPenetration << " at normal " << minPenetrationNormal << " (index = " << minPenetrationIndex << ")" << std::endl;
-        std::cout << "Normal corresponds to " << descriptions[minPenetrationIndex] << std::endl;
-        std::cout << "Normal in cuboid 2 coordinates = " << minPenetrationNormal2 << std::endl;
-    
+        if(showDebug){
+            std::cout << "\nMinimum penetration = " << minPenetration << " at normal " << minPenetrationNormal << " (index = " << minPenetrationIndex << ")" << std::endl;
+            std::cout << "Normal corresponds to " << descriptions[minPenetrationIndex] << std::endl;
+            std::cout << "Normal in cuboid 2 coordinates = " << minPenetrationNormal2 << std::endl;
+        }
+        
         Vector3D va1{},vb1{},edge1{};
         Vector3D va2{},vb2{},edge2{};
         
@@ -727,7 +731,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
                 vb1 = Vector3D(va1.x_,va1.y_,-va1.z_);
             }
 
-            std::cout << "Cuboid 1 edge = " << va1 << " to " << vb1 << std::endl;
+            if(showDebug)std::cout << "Cuboid 1 edge = " << va1 << " to " << vb1 << std::endl;
             
             //construct the cuboid 2 edge
             if(minPenetrationIndex%3==0) //x-axis edge
@@ -754,7 +758,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
                 va2 = Vector3D(va2.x_*cuboid2.halfEdge.x_,va2.y_*cuboid2.halfEdge.y_,va2.z_*cuboid2.halfEdge.z_);
                 vb2 = Vector3D(va2.x_,va2.y_,-va2.z_);
             }
-            std::cout << "Cuboid 2 edge = " << va2 << " to " << vb2 << std::endl;
+            if(showDebug)std::cout << "Cuboid 2 edge = " << va2 << " to " << vb2 << std::endl;
 
             //construct simultaneous equation - using cuboid 1 coordinate system
             
@@ -771,7 +775,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             solver.mat_[0][1] = -1;
             solver.mat_[1][0] = 1;
             solver.mat_[1][1] = n1n2;
-            std::cout << "Determinant" << solver.getDeterminant() << std::endl;
+            if(showDebug)std::cout << "Determinant" << solver.getDeterminant() << std::endl;
             auto inverse = solver.getInverse();
             auto solution = constants * inverse;
             
@@ -783,13 +787,13 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             Vector3D solution1 = (n1 * clampedX) + va1; // cuboid1 collision point in local coords
             Vector3D solution2 = (n2 * clampedY) + p1p2inR1 + va2*R2inR1; //cuboid2 collision point in cuboid1 local coords
             
-            std::cout << "Cuboid 1 local coords - Solution 1: " << solution1 << " Solution 2: " << solution2 << std::endl;
+            if(showDebug)std::cout << "Cuboid 1 local coords - Solution 1: " << solution1 << " Solution 2: " << solution2 << std::endl;
             
             auto solution1World = cuboid1.p + solution1 * R1;
             auto solution2World = cuboid1.p + solution2 * R1;
             auto midSolutionWorld = (solution1World + solution2World) * 0.5f;
             
-            std::cout << "World coords - Solution 1: " << solution1World << " Solution 2: " << solution2World << " Average: " << midSolutionWorld << std::endl;
+            if(showDebug)std::cout << "World coords - Solution 1: " << solution1World << " Solution 2: " << solution2World << " Average: " << midSolutionWorld << std::endl;
             
             Contact contactA;
             contactA.worldLocation = midSolutionWorld;
@@ -798,21 +802,23 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             contacts.push_back(contactA);
             
         }
-        else
+        else //FACE CONTACT. prepare reference + incidence faces and send to Sutherland-Hodgeman to derive contacts
         {
             auto normal2 = (minPenetrationNormal * R1inR2) * -1.0f; //normal in cuboid 2 coords
             
             // determine reference cuboid and incident cuboid
             // everything happens in coord system of reference cuboid
             
-            auto& referenceCuboid = (minPenetration<3) ? cuboid1 : cuboid2;
-            auto& incidentCuboid = (minPenetration<3) ? cuboid2 : cuboid1;
-            auto referenceOutwardsNormal = (minPenetration<3) ? minPenetrationNormal : normal2; //make sure we have normal in the right coordinate system
-            auto translatedRefNormal = (minPenetration<3) ? normal2 : minPenetrationNormal;
-            auto coordRotation = (minPenetration<3) ? R2inR1 : R1inR2;
-            auto coordTranslation = (minPenetration<3) ? p1p2inR1 : (p1p2inR2 * -1.0f);
-            auto refWorld = (minPenetration<3) ? R1 : R2;
-            auto refPosition = (minPenetration<3) ? cuboid1.p : cuboid2.p;
+            const bool refIsCuboid1 = minPenetrationIndex < 3;
+            
+            auto& referenceCuboid = refIsCuboid1 ? cuboid1 : cuboid2;
+            auto& incidentCuboid = refIsCuboid1 ? cuboid2 : cuboid1;
+            auto referenceOutwardsNormal = refIsCuboid1 ? minPenetrationNormal : normal2; //make sure we have normal in the right coordinate system
+            auto translatedRefNormal = refIsCuboid1 ? normal2 : minPenetrationNormal;
+            auto coordRotation = refIsCuboid1 ? R2inR1 : R1inR2;
+            auto coordTranslation = refIsCuboid1 ? p1p2inR1 : (p1p2inR2 * -1.0f);
+            auto refWorld = refIsCuboid1 ? R1 : R2;
+            auto refPosition = refIsCuboid1 ? cuboid1.p : cuboid2.p;
             
             //construct reference face
             
@@ -822,7 +828,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             
             if(minPenetrationIndex==0 || minPenetrationIndex==3) //x face
             {
-                if(negativeNormal)refFaceMax.x_*=-1.0f;
+                if(referenceOutwardsNormal.x_<0)refFaceMax.x_*=-1.0f;
                 else refFaceMin.x_*=-1.0f;
                 refFace.vx[0] = Vector3D(refFaceMin.x_,refFaceMin.y_,refFaceMin.z_);
                 refFace.vx[1] = Vector3D(refFaceMin.x_,refFaceMax.y_,refFaceMin.z_);
@@ -831,7 +837,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             }
             else if(minPenetrationIndex==1 || minPenetrationIndex==4) //y face
             {
-                if(negativeNormal)refFaceMax.y_*=-1.0f;
+                if(referenceOutwardsNormal.y_<0)refFaceMax.y_*=-1.0f;
                 else refFaceMin.y_*=-1.0f;
                 refFace.vx[0] = Vector3D(refFaceMin.x_,refFaceMin.y_,refFaceMin.z_);
                 refFace.vx[1] = Vector3D(refFaceMax.x_,refFaceMin.y_,refFaceMin.z_);
@@ -840,7 +846,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             }
             else //z face
             {
-                if(negativeNormal)refFaceMax.z_*=-1.0f;
+                if(referenceOutwardsNormal.z_<0)refFaceMax.z_*=-1.0f;
                 else refFaceMin.z_*=-1.0f;
                 refFace.vx[0] = Vector3D(refFaceMin.x_,refFaceMin.y_,refFaceMin.z_);
                 refFace.vx[1] = Vector3D(refFaceMin.x_,refFaceMax.y_,refFaceMin.z_);
@@ -893,9 +899,11 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             
             //we have our two faces: send them for Sutherland-Hodgman clipping
             
-            
             contacts = clipSutherlandHodgman(refFace, incFace, referenceOutwardsNormal, incidentOutwardsNormal * coordRotation, refWorld, refPosition);
-            
+            for(auto& contact: contacts)
+            {
+                contact.worldNormal = minPenetrationNormal * R1 * -1.0f;
+            }
         }
     
     }
@@ -915,13 +923,24 @@ std::vector<Contact> Cuboid::clipSutherlandHodgman(const Face& refFace, const Fa
     std::vector<Vector3D> clippedVerticesNew;
     std::array<Plane,4> refEdgePlanes;
     
+    auto centre = (refFace.vx[0] + refFace.vx[2]) * 0.5f;
+    
     for(int i = 0; i < 4; i++)
     {
         clippedVertices.push_back(incFace.vx[i]);
         refEdgePlanes[i].point = refFace.vx[i];
         auto& nextPoint = i < 3 ? refFace.vx[i+1] : refFace.vx[0];
         refEdgePlanes[i].normal = Vector3D::cross(refFace.vx[i] - nextPoint, refOutwardNormal).getNormalized();
-        refEdgePlanes[i].normal.print("Normal " + std::to_string(i));
+        if(showDebug)refEdgePlanes[i].normal.print("Normal " + std::to_string(i));
+        
+        //make sure normals face outwards
+        if (Vector3D::dot(
+                centre - refEdgePlanes[i].point,
+                refEdgePlanes[i].normal) > 0)
+        {
+            refEdgePlanes[i].normal =
+                refEdgePlanes[i].normal * -1.0f;
+        }
     }
             
     //iterate over the edges of the reference face
@@ -934,22 +953,23 @@ std::vector<Contact> Cuboid::clipSutherlandHodgman(const Face& refFace, const Fa
         for(int i = 0; i + 1 < clippedVertices.size(); i++)
         {
             auto& currentPoint = clippedVertices[i];
-            auto& nextPoint = clippedVertices[i];
+            auto& nextPoint = clippedVertices[i+1];
 
             auto p1In = plane.pointIsBelow(currentPoint);
             auto p2In = plane.pointIsBelow(nextPoint);
-            
-            std::cout << p1In << ":" << p2In << std::endl;
-            
-            //calculate intersection
-            auto d = (nextPoint-currentPoint).getNormalized();
-            auto denominator = Vector3D::dot(d,plane.normal);
+                        
             Vector3D intersection{};
             
-            if(denominator > 1e-8)
+            if(p1In!=p2In) // line crosses the plane: calculate intersection
             {
-                double t = Vector3D::dot(plane.point - currentPoint,plane.normal) / denominator;
-                intersection = currentPoint + d * t;
+                auto d = (nextPoint-currentPoint);
+                auto denominator = Vector3D::dot(d,plane.normal);
+                
+                if(std::abs(denominator) > 1e-8)
+                {
+                    double t = Vector3D::dot(plane.point - currentPoint,plane.normal) / denominator;
+                    intersection = currentPoint + d * t;
+                }
             }
             
             if(p1In && p2In)clippedVerticesNew.push_back(nextPoint);
@@ -960,23 +980,13 @@ std::vector<Contact> Cuboid::clipSutherlandHodgman(const Face& refFace, const Fa
         clippedVertices = clippedVerticesNew;
     }
 
-    double maxPenetration{};
-    
     for(auto vertex: clippedVertices)
     {
         auto penetration = Vector3D::dot(refFace.vx[0],refOutwardNormal) - Vector3D::dot(vertex,refOutwardNormal);
-        if(penetration>maxPenetration)maxPenetration=penetration;
-        std::cout << penetration << std::endl;
-    }
-
-    for(auto vertex: clippedVertices)
-    {
-        auto penetration = Vector3D::dot(refFace.vx[0],refOutwardNormal) - Vector3D::dot(vertex,refOutwardNormal);
-        if(penetration==maxPenetration)
+        if(penetration>=0.0f)
         {
             Contact contact;
-            contact.worldNormal = refOutwardNormal * refWorld * -1.0f; //flip to be consistent with solver
-            contact.worldLocation = vertex + (refOutwardNormal * penetration * 0.5f);
+            contact.worldLocation = (vertex + (refOutwardNormal * penetration * 0.5f)) * refWorld + refPos;
             contact.penetrationDepth = penetration;
             contacts.push_back(contact);
         }
