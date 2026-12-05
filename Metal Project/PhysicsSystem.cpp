@@ -17,18 +17,19 @@ void PhysicsSystem::updatePhysics(World& world, double dt)
     
     integratePositions(world, dt);
 
-    contactManifolds_ = detectCollisions(world);
+    auto contactManifolds = detectCollisions(world);
         
-    if(contactManifolds_.size()>0)
+    if(contactManifolds.size()>0)
     {
-        solveContactsIterator(world, contactManifolds_, dt, 10);
+        solveContactsIterator(world, contactManifolds, dt, 10);
+        cacheContacts(contactManifolds);
     }
     
     for(int i=0; i<4; i++)
     {
-        auto temp = detectCollisions(world);
-        if(temp.size()==0)break;
-        correctPenetrations(world, temp);
+        auto contactManifolds = detectCollisions(world);
+        if(contactManifolds.size()==0)break;
+        correctPenetrations(world, contactManifolds);
     }
      
 }
@@ -234,6 +235,9 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                     contact.targetNormalVelocity = vn > bounceThreshold ? -e * vn: 0.0;
 
                     contact.worldLocation = candidate2.transform->position_ + (contact.worldNormal * candidate2.rigidbody->collider_.r_);
+                    contact.localLocation1 = (contact.worldLocation - candidate1.transform->position_) * candidate1.transform->rotation_.toMatrix3x3().transpose();
+                    contact.localLocation2 = (contact.worldLocation - candidate2.transform->position_) * candidate2.transform->rotation_.toMatrix3x3().transpose();
+
                     contactManifold.contacts.push_back(contact);
                     contactManifolds.push_back(contactManifold);
                     if(showDebug){
@@ -268,6 +272,8 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                     contact.targetNormalVelocity = vn > bounceThreshold ? -e * vn: 0.0;
 
                     contact.worldLocation = Vector3D(sphere.transform->position_.x_,ground.transform->position_.y_,sphere.transform->position_.z_);
+                    contact.localLocation1 = contact.worldLocation;
+                    contact.localLocation2 = (contact.worldLocation - sphere.transform->position_) * sphere.transform->rotation_.toMatrix3x3().transpose();
                     contact.isRolling = true;
                     contactManifold.contacts.push_back(contact);
                     contactManifolds.push_back(contactManifold);
@@ -332,6 +338,7 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                         {
                             contact.entity1 = ground;
                             contact.entity2 = cuboid;
+                            //contact.localLocation2 = (contact.worldLocation - cuboid.transform->position_) * cuboid.transform->rotation_.toMatrix3x3().transpose();
                             auto vn2 = cuboid.rigidbody->velocity + Vector3Dd::cross(cuboid.rigidbody->angularVelocity,contact.worldLocation-cuboid.transform->position_);
 
                             double vn = Vector3D::dot(vn2 - ground.rigidbody->velocity,contact.worldNormal);
@@ -374,6 +381,8 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                     contact.penetrationDepth = penetration; //penetration depth is a positive number (or zero for no penetration)
                     contact.worldNormal = normal * cuboid.transform->rotation_.toMatrix3x3();
                     contact.worldLocation = closestPointCuboidCoords * cuboid.transform->rotation_.toMatrix3x3() + cuboid.transform->position_;
+                    contact.localLocation1 = (contact.worldLocation - sphere.transform->position_) * sphere.transform->rotation_.toMatrix3x3().transpose();
+                    contact.localLocation2 = closestPointCuboidCoords;
                     
                     //store the target normal separation velocity
                     auto vn2 = cuboid.rigidbody->velocity + Vector3Dd::cross(cuboid.rigidbody->angularVelocity,contact.worldLocation-cuboid.transform->position_);
@@ -409,6 +418,38 @@ void PhysicsSystem::solveContactsIterator(World &world, std::vector<ContactManif
         for(auto& contactManifold: contactManifolds)
         for(auto& contact: contactManifold.contacts)
         {
+            if(i==0) //first iteration - check cache for warm start info
+            {
+                auto it = contactCache_.find(makePairID(contact.entity1.entity.slotIndex, contact.entity2.entity.slotIndex));
+                if(it!=contactCache_.end())
+                {
+                    auto& warmContactManifold = it->second;
+                        for(auto& warmContact: warmContactManifold.contacts)
+                        {
+                            if(warmContact.entity1.entity==contact.entity1.entity)
+                            {
+                                if((warmContact.localLocation1 - contact.localLocation1).magnitude() < matchingThreshold &&
+                                   (warmContact.localLocation2 - contact.localLocation2).magnitude() < matchingThreshold)
+                                {
+                                    if(showDebug)std::cout << "Matched warm contact!" << std::endl;
+                                    contact.impulseAccumulator = warmContact.impulseAccumulator;
+                                }
+                                else if ((warmContact.localLocation1 - contact.localLocation2).magnitude() < matchingThreshold &&
+                                       (warmContact.localLocation2 - contact.localLocation1).magnitude() < matchingThreshold)
+                                {
+                                    if(showDebug)std::cout << "Matched warm contact!" << std::endl;
+                                    contact.impulseAccumulator = warmContact.impulseAccumulator;
+                                }
+                                else
+                                {
+                                    if(showDebug)std::cout << "No matching contact" << std::endl;
+                                }
+                            }
+                        }
+                }
+            }
+            
+            
             auto rb1=contact.entity1.rigidbody;
             auto rb2=contact.entity2.rigidbody;
 
@@ -797,6 +838,8 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             
             Contact contactA;
             contactA.worldLocation = midSolutionWorld;
+            contactA.localLocation1 = solution1;
+            contactA.localLocation2 = n2 * clampedY + va2;
             contactA.worldNormal = (minPenetrationNormal * R1) * -1.0f; //reverse to align with convention in contact solver
             contactA.penetrationDepth = minPenetration;
             contacts.push_back(contactA);
@@ -819,6 +862,8 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             auto coordTranslation = refIsCuboid1 ? p1p2inR1 : (p1p2inR2 * -1.0f);
             auto refWorld = refIsCuboid1 ? R1 : R2;
             auto refPosition = refIsCuboid1 ? cuboid1.p : cuboid2.p;
+            auto worldtoIncTrans = refIsCuboid1 ? cuboid2.p : cuboid1.p;
+            auto worldtoIncRot = refIsCuboid1 ? R2.transpose() : R1.transpose();
             
             //construct reference face
             
@@ -903,6 +948,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             for(auto& contact: contacts)
             {
                 contact.worldNormal = minPenetrationNormal * R1 * -1.0f;
+                contact.localLocation2 = (contact.worldLocation - worldtoIncTrans) * worldtoIncRot;
             }
         }
     
@@ -987,10 +1033,29 @@ std::vector<Contact> Cuboid::clipSutherlandHodgman(const Face& refFace, const Fa
         {
             Contact contact;
             contact.worldLocation = (vertex + (refOutwardNormal * penetration * 0.5f)) * refWorld + refPos;
+            contact.localLocation1 = (vertex + (refOutwardNormal * penetration * 0.5f));
             contact.penetrationDepth = penetration;
             contacts.push_back(contact);
         }
     }
 
     return contacts;
+}
+
+
+void PhysicsSystem::cacheContacts(std::vector<ContactManifold> manifolds)
+{
+    if(!manifolds.size())return;
+    
+    contactCache_.clear();
+    
+    for(auto manifold:manifolds) //each individual manifold represents a collision between two entities
+    {
+        if(!manifold.contacts.size())continue;
+        auto id1 = manifold.contacts[0].entity1.entity.slotIndex;
+        auto id2 = manifold.contacts[0].entity2.entity.slotIndex;
+        auto idPair = makePairID(id1,id2);
+        
+        contactCache_[idPair] = manifold;
+    }
 }

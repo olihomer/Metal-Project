@@ -24,7 +24,7 @@ void Engine::RunApp()
     entities.resize(50);
     
     
-    for(int i = 0; i < 10; i++)
+   /* for(int i = 0; i < 10; i++)
     {
         entities[i] = world_.newEntity("Entity");
         world_.addComponent<Mesh>(entities[i],getMeshReference("sphere"));
@@ -34,16 +34,16 @@ void Engine::RunApp()
         trans->rotation_.setRotationAroundAxis(rand()%90 * DEG_RAD, Vector3D(rand()%10/10.0f,rand()%10/10.0f,rand()%10/10.0f));
         auto* rb = world_.getComponent<RigidBody>(entities[i]);
         rb->setCollider(ColliderType::Sphere,2.0f);
-    }
+    }*/
     
-    for(int i = 10; i < 20; i++)
+    for(int i = 0; i < 20; i++)
     {
         entities[i] = world_.newEntity("Entity");
         world_.addComponent<Mesh>(entities[i],getMeshReference("cuboid"));
         world_.addComponent<RigidBody>(entities[i],getPhysics("cuboid"),MotionType::Dynamic,1);
-        world_.addComponent<Transform>(entities[i],Vector3D(rand()%5,5+(i*5),rand()%5));
+        world_.addComponent<Transform>(entities[i],Vector3D(0,5+(i*5),0));
         auto* trans = world_.getComponent<Transform>(entities[i]);
-        trans->rotation_.setRotationAroundAxis(rand()%90 * DEG_RAD, Vector3D(rand()%10/10.0f,rand()%10/10.0f,rand()%10/10.0f));
+        //trans->rotation_.setRotationAroundAxis(rand()%90 * DEG_RAD, Vector3D(rand()%10/10.0f,rand()%10/10.0f,rand()%10/10.0f));
         auto* rb = world_.getComponent<RigidBody>(entities[i]);
         rb->setCollider(ColliderType::Cuboid,0,1.0f,2.0f,3.0f);
     }

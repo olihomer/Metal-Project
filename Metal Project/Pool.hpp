@@ -23,6 +23,7 @@ struct Handle
     std::uint32_t slotIndex = UINT32_MAX; //points to a slot
     std::uint32_t generation = 0;
     void print(){std::cout<<"Handle: "<<slotIndex<<" / "<<generation<<std::endl;};
+    bool operator==(Handle rhs){return slotIndex==rhs.slotIndex && generation==rhs.generation;}
 };
 
 struct Slot

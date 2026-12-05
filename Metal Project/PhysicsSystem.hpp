@@ -10,6 +10,7 @@
 
 #include "World.hpp"
 #include <vector>
+#include <unordered_map>
 
 constexpr float touchingDistance = 0.0001f;
 constexpr float collisionThreshold = 0.01f;
@@ -36,11 +37,18 @@ struct Contact
     CollisionCandidate entity1{};
     CollisionCandidate entity2{};
     Vector3D worldLocation{};
+    Vector3D localLocation1{};
+    Vector3D localLocation2{};
     Vector3D worldNormal{};
     ImpulseAccumulator impulseAccumulator{};
     double penetrationDepth{};
     bool isRolling = false;
     double targetNormalVelocity{};
+    
+};
+
+struct IndexedContacts
+{
     
 };
 
@@ -114,9 +122,10 @@ private:
     static constexpr float zeroRestitutionThreshold = 0.005f;
     static constexpr double slop = 0.001; // threshold for penetration correction
     static constexpr double correctionFactor = 0.3;
+    static constexpr float matchingThreshold = 0.01f; //threshold for matching contacts
     
-    std::vector<ContactManifold> contactManifolds_;
-        
+    std::unordered_map<uint64_t, ContactManifold> contactCache_;
+    
     void resolveCollisions(Transform& transform, RigidBody& rigidbody) const;
     ForceAccumulator accumulateForces(const Transform& transform, RigidBody& rigidbody, double dt) const;
     void integrateVelocities(World& world, double dt);
@@ -126,8 +135,15 @@ private:
     std::vector<ContactManifold> detectCollisions(World& world);
     void solveContactsIterator(World& world, std::vector<ContactManifold>& contacts, double dt, int iterations);
     void correctPenetrations(World& world, std::vector<ContactManifold>& contacts) const;
-    
+    void cacheContacts(std::vector<ContactManifold> manifolds);
     void applyDamping(RigidBody& rigidbody) const;
+    
+    std::uint64_t makePairID(std::uint32_t a, std::uint32_t b) const
+    {
+        if(a>b)std::swap(a,b);
+        return (static_cast<std::uint64_t>(a) << 32) | b;
+    }
+    
 };
 
 
