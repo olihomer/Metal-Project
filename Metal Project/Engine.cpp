@@ -36,12 +36,12 @@ void Engine::RunApp()
         rb->setCollider(ColliderType::Sphere,2.0f);
     }*/
     
-    for(int i = 0; i < 20; i++)
+    for(int i = 0; i < 10; i++)
     {
         entities[i] = world_.newEntity("Entity");
         world_.addComponent<Mesh>(entities[i],getMeshReference("cuboid"));
         world_.addComponent<RigidBody>(entities[i],getPhysics("cuboid"),MotionType::Dynamic,1);
-        world_.addComponent<Transform>(entities[i],Vector3D(0,5+(i*5),0));
+        world_.addComponent<Transform>(entities[i],Vector3D(0,2+(i*4.00f),0));
         auto* trans = world_.getComponent<Transform>(entities[i]);
         //trans->rotation_.setRotationAroundAxis(rand()%90 * DEG_RAD, Vector3D(rand()%10/10.0f,rand()%10/10.0f,rand()%10/10.0f));
         auto* rb = world_.getComponent<RigidBody>(entities[i]);

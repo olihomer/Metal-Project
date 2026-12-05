@@ -135,8 +135,9 @@ private:
     std::vector<ContactManifold> detectCollisions(World& world);
     void solveContactsIterator(World& world, std::vector<ContactManifold>& contacts, double dt, int iterations);
     void correctPenetrations(World& world, std::vector<ContactManifold>& contacts) const;
-    void cacheContacts(std::vector<ContactManifold> manifolds);
+    void cacheContacts(const std::vector<ContactManifold>& manifolds);
     void applyDamping(RigidBody& rigidbody) const;
+    void warmStartContacts(std::vector<ContactManifold>& manifolds);
     
     std::uint64_t makePairID(std::uint32_t a, std::uint32_t b) const
     {
