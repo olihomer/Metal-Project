@@ -17,7 +17,7 @@ void Engine::RunApp()
     std::cout << "RunApp()" << std::endl;
     
     loadMeshAsset("cuboid_2x4x6.obj", "cuboid", 1.0);
-    loadMeshAsset("sphere.obj", "sphere", 1.0);
+    loadMeshAsset("sphere.obj", "sphere", 2.0);
 
 
     std::vector<ECS::Handle<ECS::Entity>> entities;

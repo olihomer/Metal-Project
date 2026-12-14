@@ -13,15 +13,18 @@ void PhysicsSystem::updatePhysics(World& world, double dt)
 {
     if(showDebug)std::cout << "updatePhysics " << dt << std::endl;
     
-    integrateVelocities(world, dt);
-    
-    auto contactManifolds = detectCollisions(world);
-
-    warmStartContacts(contactManifolds);
-    solveContactsIterator(world, contactManifolds, dt, 10);
-    cacheContacts(contactManifolds);
-    
-    integratePositions(world, dt);
+    for(int substep = 0; substep < 5; substep++)
+    {
+        integrateVelocities(world, dt/5);
+        
+        auto contactManifolds = detectCollisions(world);
+        
+        warmStartContacts(contactManifolds);
+        solveContactsIterator(world, contactManifolds, dt/5, 8);
+        cacheContacts(contactManifolds);
+        
+        integratePositions(world, dt/5);
+    }
     
     for(int i=0; i<4; i++)
     {
@@ -146,47 +149,81 @@ void PhysicsSystem::applyDamping(RigidBody &rigidbody) const
 void PhysicsSystem::correctPenetrations(World &world, std::vector<ContactManifold>& contactManifolds) const
 {
     //iterate through contacts
-    for(auto& contactManifold: contactManifolds)
-    {
-        if(!contactManifold.contacts.size())continue;
-        auto& contact = contactManifold.deepestContact();
-        if(showDebug) std::cout << "Penetration to correct: " << contact.penetrationDepth << " along normal " << contact.worldNormal << std::endl;
-        if(contact.penetrationDepth<=0.0)continue;
-        auto* rb1 = contact.entity1.rigidbody;
-        auto* rb2 = contact.entity2.rigidbody;
-        auto* trans1 = contact.entity1.transform;
-        auto* trans2 = contact.entity2.transform;
-        
-        if(showDebug){
-            trans1->position_.print("Position 1 before");
-            trans2->position_.print("Position 2 before");
-            std::cout << "Delta mag before " << (trans2->position_-trans1->position_).magnitude() << std::endl;
-        }
-        
-        auto adjustedPenetration = correctionFactor * std::max(0.0, contact.penetrationDepth - slop);
-        
-        auto correctionVector1 = (contact.worldNormal * adjustedPenetration) * ((rb1->invMass)/(rb1->invMass+rb2->invMass));
-        auto correctionVector2 = (contact.worldNormal * -adjustedPenetration) * ((rb2->invMass)/(rb1->invMass+rb2->invMass));
+    int iterations = 5;
+    
+    for(int iteration = 0; iteration < iterations; iteration++)
+        for(auto& contactManifold: contactManifolds)
+            for(auto & contact: contactManifold.contacts)
+            {
+                if(showDebug) std::cout << "Penetration to correct: " << contact.penetrationDepth << " along normal " << contact.worldNormal << std::endl;
+                if(contact.penetrationDepth<=0.0)continue;
+                auto* rb1 = contact.entity1.rigidbody;
+                auto* rb2 = contact.entity2.rigidbody;
+                auto* trans1 = contact.entity1.transform;
+                auto* trans2 = contact.entity2.transform;
+                
+                auto r1 = contact.worldLocation - trans1->position_; //vector from centre of mass to contact point
+                auto r2 = contact.worldLocation - trans2->position_;
+                
+                if(showDebug){
+                    trans1->position_.print("Position 1 before");
+                    trans2->position_.print("Position 2 before");
+                    std::cout << "Delta mag before " << (trans2->position_-trans1->position_).magnitude() << std::endl;
+                }
+                
+                auto adjustedPenetration = correctionFactor * std::max(0.0, contact.penetrationDepth - slop);
+                
+                auto r1Xn = Vector3Dd::cross(r1, contact.worldNormal);
+                auto r2Xn = Vector3Dd::cross(r2, contact.worldNormal);
+                
+                auto K = rb1->invMass + rb2->invMass
+                + Vector3Dd::dot(r1Xn, rb1->inverseWorldInertia * r1Xn)
+                + Vector3Dd::dot(r2Xn, rb2->inverseWorldInertia * r2Xn);
+                
+                double lambda = adjustedPenetration / K;
+                
+                auto dx1 = contact.worldNormal * (lambda * rb1->invMass);
+                auto dx2 = contact.worldNormal * (-lambda * rb2->invMass);
+                
+                auto dTheta1 = (r1Xn * rb1->inverseWorldInertia) * lambda;
+                auto dTheta2 = (r2Xn * rb2->inverseWorldInertia) * -lambda;
+                
+                Quaternion q1,q2;
+                q1.setRotationAroundAxis(dTheta1.magnitude()/(double)iterations, dTheta1.getNormalized());
+                q2.setRotationAroundAxis(dTheta2.magnitude()/(double)iterations, dTheta2.getNormalized());
+                
+                auto delta = trans2->position_ - trans1->position_;
+                auto check = Vector3D::dot(contact.worldNormal,delta);
+                //if(check>0)throw std::runtime_error("reverse correction");
+                
+                if(dx1.magnitude()>1.0f || dx2.magnitude()>1.0f)throw std::runtime_error("runaway correction");
+                
+                trans1->position_ = trans1->position_ + dx1 * (1/(float)iterations);
+                trans2->position_ = trans2->position_ + dx2 * (1/(float)iterations);
+                
+                trans1->rotation_ = q1 * trans1->rotation_;
+                trans2->rotation_ = q2 * trans2->rotation_;
+                
+                trans1->rotation_.normalise();
+                trans2->rotation_.normalise();
+            
+                //recompute inertia
+                rb1->updateWorldInertia(trans1->rotation_);
+                rb2->updateWorldInertia(trans2->rotation_);
 
-        auto delta = trans2->position_ - trans1->position_;
-        auto check = Vector3D::dot(contact.worldNormal,delta);
-        if(check>0)throw std::runtime_error("reverse correction");
-        
-        if(correctionVector1.magnitude()>1.0f || correctionVector2.magnitude()>1.0f)throw std::runtime_error("runaway correction");
-        
-        trans1->position_ = trans1->position_ + correctionVector1;
-        trans2->position_ = trans2->position_ + correctionVector2;
-        
-        if(showDebug){
-            correctionVector1.print("Correction 1");
-            correctionVector2.print("Correction 2");
-            trans1->position_.print("Position 1 after");
-            trans2->position_.print("Position 2 after");
-            std::cout << "Delta mag after " << (trans2->position_-trans1->position_).magnitude() << std::endl;
-        }
-        
-    }
+                rb1->angularVelocity = rb1->angularMomentum * rb1->inverseWorldInertia;
+                rb2->angularVelocity = rb2->angularMomentum * rb2->inverseWorldInertia;
+
+                if(showDebug){
+                    dx1.print("Correction 1");
+                    dx2.print("Correction 2");
+                    trans1->position_.print("Position 1 after");
+                    trans2->position_.print("Position 2 after");
+                    std::cout << "Delta mag after " << (trans2->position_-trans1->position_).magnitude() << std::endl;
+                }
+            }
 }
+
 
 
 std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
@@ -224,7 +261,7 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                     Contact contact;
                     contact.entity1 = candidate1;
                     contact.entity2 = candidate2;
-                    contact.penetrationDepth = std::max(0.0f,sumColliders - separationVector.magnitude());
+                    contact.penetrationDepth = sumColliders - separationVector.magnitude();
                     contact.worldNormal = separationVector.getNormalized();
                     
                     //store the target normal separation velocity
@@ -261,7 +298,7 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                     Contact contact;
                     contact.entity1 = ground;
                     contact.entity2 = sphere;
-                    contact.penetrationDepth = std::max(-separation,0.0f); //penetration depth is a positive number (or zero for no penetration)
+                    contact.penetrationDepth = -separation; //penetration depth is a positive number (or zero for no penetration)
                     contact.worldNormal = Vector3D(0,-1,0);
                     
                     //store the target normal separation velocity
@@ -336,7 +373,7 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                         {
                             contact.entity1 = ground;
                             contact.entity2 = cuboid;
-                            //contact.localLocation2 = (contact.worldLocation - cuboid.transform->position_) * cuboid.transform->rotation_.toMatrix3x3().transpose();
+                            contact.localLocation1 = contact.worldLocation - ground.transform->position_;
                             auto vn2 = cuboid.rigidbody->velocity + Vector3Dd::cross(cuboid.rigidbody->angularVelocity,contact.worldLocation-cuboid.transform->position_);
 
                             double vn = Vector3D::dot(vn2 - ground.rigidbody->velocity,contact.worldNormal);
@@ -361,14 +398,26 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                 
                 auto closestPointCuboidCoords = Vector3D::clamp(sphereCenterCuboidCoords, halfEdge * -1.0f, halfEdge);
                 auto delta = sphereCenterCuboidCoords - closestPointCuboidCoords;
+                                
                 double distanceSquared = Vector3D::dot(delta,delta);
+                
+                if(distanceSquared==0) // sphere is inside the cuboid
+                {
+                    auto facex = sphereCenterCuboidCoords.x_ < 0.0f ? -halfEdge.x_ : halfEdge.x_;
+                    auto facey = sphereCenterCuboidCoords.y_ < 0.0f ? -halfEdge.y_ : halfEdge.y_;
+                    auto facez = sphereCenterCuboidCoords.z_ < 0.0f ? -halfEdge.z_ : halfEdge.z_;
+                    closestPointCuboidCoords = Vector3D(facex,facey,facez);
+                    delta = sphereCenterCuboidCoords - closestPointCuboidCoords;
+                    distanceSquared = Vector3D::dot(delta,delta);
+                }
+                
                 double maxDistance = sphere.rigidbody->collider_.r_ + collisionThreshold;
                 if(distanceSquared < (maxDistance*maxDistance))
                 {
                     //cuboid and sphere are colliding
                     double distance = std::sqrt(distanceSquared);
                     auto normal = delta * (1/distance);
-                    double penetration = std::max<double>(0,sphere.rigidbody->collider_.r_ - distance);
+                    double penetration = sphere.rigidbody->collider_.r_ - distance;
                     
                     //populate contact manifold
                     
@@ -376,7 +425,7 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                     Contact contact;
                     contact.entity1 = sphere;
                     contact.entity2 = cuboid;
-                    contact.penetrationDepth = penetration; //penetration depth is a positive number (or zero for no penetration)
+                    contact.penetrationDepth = penetration; //penetration depth is a positive number
                     contact.worldNormal = normal * cuboid.transform->rotation_.toMatrix3x3();
                     contact.worldLocation = closestPointCuboidCoords * cuboid.transform->rotation_.toMatrix3x3() + cuboid.transform->position_;
                     contact.localLocation1 = (contact.worldLocation - sphere.transform->position_) * sphere.transform->rotation_.toMatrix3x3().transpose();
@@ -435,11 +484,6 @@ void PhysicsSystem::solveContactsIterator(World &world, std::vector<ContactManif
                         
             double relativeNormalSpeed = Vector3Dd::dot(vRel,contact.worldNormal); // +ve means converging
             
-            if(contact.penetrationDepth<0.0) // skip speculative contacts with low approach speed
-            {
-                if(relativeNormalSpeed<abs(contact.penetrationDepth)/dt)continue;
-            }
-            
             if(showDebug){
                 rb1->velocity.print("rb1 v0");
                 rb2->velocity.print("rb2 v0");
@@ -468,7 +512,13 @@ void PhysicsSystem::solveContactsIterator(World &world, std::vector<ContactManif
             auto oneOverM = rb1->invMass + rb2->invMass + Vector3Dd::dot(r1Xn,rb1->inverseWorldInertia * r1Xn) + Vector3Dd::dot(r2Xn,rb2->inverseWorldInertia * r2Xn);
             auto effectiveMass = 1 / oneOverM; //effective mass
             
-            auto deltaJn = ((relativeNormalSpeed - contact.targetNormalVelocity) * effectiveMass); //normal impulse
+            double targetVn = contact.targetNormalVelocity;
+            if(contact.penetrationDepth < 0.0)
+            {
+                targetVn = -contact.penetrationDepth / dt;
+            }
+            
+            auto deltaJn = ((relativeNormalSpeed - targetVn) * effectiveMass); //normal impulse
             
             if(showDebug){
                 std::cout << "relative normal speed: " << relativeNormalSpeed << std::endl;
@@ -1026,11 +1076,16 @@ std::vector<Contact> Cuboid::clipSutherlandHodgman(const Face& refFace, const Fa
                     double t = Vector3D::dot(plane.point - currentPoint,plane.normal) / denominator;
                     intersection = currentPoint + d * t;
                 }
+                else
+                {
+                    p1In=false; // tiny denominator, set flags to false so point doesn't get added
+                    p2In=false;
+                }
             }
             
             if(p1In && p2In)clippedVerticesNew.push_back(nextPoint);
-            if(p1In && !p2In)clippedVerticesNew.push_back(intersection);
-            if(!p1In && p2In){clippedVerticesNew.push_back(intersection);clippedVerticesNew.push_back(nextPoint);}
+                else if (p1In && !p2In)clippedVerticesNew.push_back(intersection);
+                else if(!p1In && p2In){clippedVerticesNew.push_back(intersection);clippedVerticesNew.push_back(nextPoint);}
         }
 
         clippedVertices = clippedVerticesNew;
@@ -1080,7 +1135,7 @@ void PhysicsSystem::warmStartContacts(std::vector<ContactManifold>& manifolds)
                 auto& warmContactManifold = it->second;
                 for(auto& warmContact: warmContactManifold.contacts)
                 {
-                    if((warmContact.entity1.entity==contact.entity1.entity && (warmContact.localLocation1 - contact.localLocation1).magnitude() < matchingThreshold && (warmContact.localLocation2 - contact.localLocation2).magnitude() < matchingThreshold) || (warmContact.entity1.entity==contact.entity2.entity && (warmContact.localLocation1 - contact.localLocation2).magnitude() < matchingThreshold && (warmContact.localLocation2 - contact.localLocation1).magnitude() < matchingThreshold))
+                    if((warmContact.entity1.entity==contact.entity1.entity && (warmContact.localLocation1 - contact.localLocation1).magnitude() < matchingThreshold && (warmContact.localLocation2 - contact.localLocation2).magnitude() < matchingThreshold))
                     {
                         RigidBody *rb1,*rb2;
                         Vector3D r1,r2;
