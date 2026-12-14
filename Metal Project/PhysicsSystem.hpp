@@ -90,7 +90,7 @@ struct Plane
     Vector3D point{};
     Vector3D normal{};
     bool pointIsAbove(Vector3D x){return(Vector3D::dot(x-point,normal)>0);}
-    bool pointIsBelow(Vector3D x){return(Vector3D::dot(x-point,normal)<0);}
+    bool pointIsBelow(Vector3D x){return(Vector3D::dot(x-point,normal)<=0);}
     bool pointOnPlane(Vector3D x){return(Vector3D::dot(x-point,normal)==0);}
 };
 
@@ -102,7 +102,7 @@ struct Cuboid
     Quaternion rotation{};
     std::vector<Contact> isColliding(Cuboid& cuboid2);
     std::vector<Contact> clipSutherlandHodgman(const Face& refFace, const Face& incFace, Vector3D refOutwardNormal, Vector3D incOutwardNormal, Matrix3x3 refWorld, Vector3D refPos);
-
+    static constexpr float faceBias = 0.02f; //edges need to be penetrating by more than this to override a face contact
 
 };
 

@@ -113,7 +113,7 @@ class Vector3D;
         Vector3Dd getNormalized() const
         {
             Vector3Dd norm;
-            float mag = magnitude();
+            double mag = magnitude();
             if(mag!=0.0f)
             {
                 norm.x_ = x_ / mag;

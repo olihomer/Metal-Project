@@ -50,7 +50,7 @@ public:
 		double vmag = v_.magnitude();
 		vmag *= vmag;
 		vmag += w_ * w_;
-		return sqrtf(vmag);
+		return sqrt(vmag);
 	}
 
 
@@ -209,7 +209,7 @@ public:
 				v_ = Vector3D(m.mat_[1][2] - m.mat_[2][1], m.mat_[2][0] - m.mat_[0][2], m.mat_[0][1] - m.mat_[1][0]);
 			}
 		}
-		w_ *= (0.5f / sqrtf(t));
-		v_ = v_ * (0.5f / sqrtf(t));
+		w_ *= (0.5f / sqrt(t));
+		v_ = v_ * (0.5f / sqrt(t));
 	}
 };

@@ -15,13 +15,13 @@ void PhysicsSystem::updatePhysics(World& world, double dt)
     
     integrateVelocities(world, dt);
     
-    integratePositions(world, dt);
-    
     auto contactManifolds = detectCollisions(world);
-    
+
     warmStartContacts(contactManifolds);
     solveContactsIterator(world, contactManifolds, dt, 10);
     cacheContacts(contactManifolds);
+    
+    integratePositions(world, dt);
     
     for(int i=0; i<4; i++)
     {
@@ -363,7 +363,7 @@ std::vector<ContactManifold> PhysicsSystem::detectCollisions(World& world)
                 auto delta = sphereCenterCuboidCoords - closestPointCuboidCoords;
                 double distanceSquared = Vector3D::dot(delta,delta);
                 double maxDistance = sphere.rigidbody->collider_.r_ + collisionThreshold;
-                if(distanceSquared < maxDistance)
+                if(distanceSquared < (maxDistance*maxDistance))
                 {
                     //cuboid and sphere are colliding
                     double distance = std::sqrt(distanceSquared);
@@ -419,7 +419,9 @@ void PhysicsSystem::solveContactsIterator(World &world, std::vector<ContactManif
             auto rb1=contact.entity1.rigidbody;
             auto rb2=contact.entity2.rigidbody;
 
-            //get  relative velocity (translational + angular) of the two contact points
+
+            
+            //get relative velocity (translational + angular) of the two contact points
             
             auto r1 = contact.worldLocation - contact.entity1.transform->position_; //vector from centre of mass to contact point
             auto r2 = contact.worldLocation - contact.entity2.transform->position_;
@@ -431,7 +433,12 @@ void PhysicsSystem::solveContactsIterator(World &world, std::vector<ContactManif
             
             //normal impulse => angular and linear
                         
-            float relativeNormalSpeed = Vector3D::dot(vRel,contact.worldNormal); // +ve means converging
+            double relativeNormalSpeed = Vector3Dd::dot(vRel,contact.worldNormal); // +ve means converging
+            
+            if(contact.penetrationDepth<0.0) // skip speculative contacts with low approach speed
+            {
+                if(relativeNormalSpeed<abs(contact.penetrationDepth)/dt)continue;
+            }
             
             if(showDebug){
                 rb1->velocity.print("rb1 v0");
@@ -475,11 +482,28 @@ void PhysicsSystem::solveContactsIterator(World &world, std::vector<ContactManif
             deltaJn = accumulatedJn - oldJn;
             
             auto Jn = contact.worldNormal * deltaJn;
+            
             if(showDebug)std::cout << "Jn mag = " << Jn.magnitude()/contact.worldNormal.magnitude() << std::endl;
             
             rb1->velocity = rb1->velocity + (Jn * rb1->invMass); //update translational velocity
             rb2->velocity = rb2->velocity - (Jn * rb2->invMass);
+            
+            auto torque1 = Vector3Dd::cross(Jn*-1.0f,r1); //update torques from normal linear impulse and radius
+            auto torque2 = Vector3Dd::cross(Jn*-1.0f,r2);
+            
+            rb1->angularMomentum = rb1->angularMomentum + torque1; //apply torques to angular momentum
+            rb2->angularMomentum = rb2->angularMomentum - torque2;
+            
+            rb1->angularVelocity = rb1->angularMomentum * rb1->inverseWorldInertia; //apply angular momentum to angular velocity
+            rb2->angularVelocity = rb2->angularMomentum * rb2->inverseWorldInertia;
 
+            //RB1 AND RB2 VELOCITY + ANGULAR VELOCITY HAVE BEEN UPDATED SO RECALCULATE vREL
+            
+            vContact1 = Vector3Dd(rb1->velocity) + Vector3Dd::cross(rb1->angularVelocity,r1); //velocity at contact point
+            vContact2 = Vector3Dd(rb2->velocity) + Vector3Dd::cross(rb2->angularVelocity,r2);
+
+            vRel = vContact2 - vContact1; //relative velocity at contact point
+            
             //tangential impulse => linear and angular
                         
             auto Vt = vRel - contact.worldNormal * Vector3Dd::dot(vRel,contact.worldNormal); //tangential component of relative velocity at contact point
@@ -508,6 +532,17 @@ void PhysicsSystem::solveContactsIterator(World &world, std::vector<ContactManif
             
             rb1->velocity = rb1->velocity - (Jt * rb1->invMass); //update translational velocity
             rb2->velocity = rb2->velocity + (Jt * rb2->invMass);
+            
+            torque1 = Vector3Dd::cross(Jt,r1); //update torques from tangential linear impulse and radius
+            torque2 = Vector3Dd::cross(Jt,r2);
+            
+            rb1->angularMomentum = rb1->angularMomentum + torque1; //apply torques to angular momentum
+            rb2->angularMomentum = rb2->angularMomentum - torque2;
+            
+            rb1->angularVelocity = rb1->angularMomentum * rb1->inverseWorldInertia; //apply angular momentum to angular velocity
+            rb2->angularVelocity = rb2->angularMomentum * rb2->inverseWorldInertia;
+
+            //RB1 AND RB2 VELOCITY + ANGULAR VELOCITY HAVE BEEN UPDATED
 
             //spinning friction -> angular impulse
             
@@ -560,11 +595,8 @@ void PhysicsSystem::solveContactsIterator(World &world, std::vector<ContactManif
                 rb2->velocity.print("rb2 v1");
             }
             
-            auto torque1 = Vector3D::cross(Jt-Jn,r1); //calculate torques from total of normal and tangential linear impulses and radius
-            auto torque2 = Vector3D::cross(Jt-Jn,r2);
-            
-            rb1->angularMomentum = rb1->angularMomentum + torque1 - spinImpulse - rollingImpulse; //apply torques and angular impulses to angular momentum
-            rb2->angularMomentum = rb2->angularMomentum - torque2 + spinImpulse + rollingImpulse;
+            rb1->angularMomentum = rb1->angularMomentum - spinImpulse - rollingImpulse; //apply angular impulses to angular momentum
+            rb2->angularMomentum = rb2->angularMomentum + spinImpulse + rollingImpulse;
             
             rb1->angularVelocity = rb1->angularMomentum * rb1->inverseWorldInertia; //apply angular momentum to angular velocity
             rb2->angularVelocity = rb2->angularMomentum * rb2->inverseWorldInertia;
@@ -673,7 +705,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
         
         if(showDebug)std::cout << "Intervals: " << iMin1 << "," << iMax1 << "  " << iMin2 << "," << iMax2 << std::endl;
         
-        if(iMax2<iMin1 || iMin2>iMax1){
+        if(iMax2+collisionThreshold<iMin1 || iMin2>iMax1+collisionThreshold){
             if(showDebug){std::cout << "Normal index " << i << std::endl;
                 std::cout<<"Separation = " << std::max(iMin1-iMax2,iMin2-iMax1) << std::endl;}
             colliding = false;
@@ -681,7 +713,7 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
         else
         {
             float penetration = std::min(iMax1-iMin2,iMax2-iMin1);
-            if(penetration < minPenetration)
+            if(penetration < (minPenetration - ((minPenetrationIndex<6 && i>5)?faceBias:0.0f)))
             {
                 negativeNormal=false;
                 minPenetration = penetration;
@@ -790,7 +822,8 @@ std::vector<Contact> Cuboid::isColliding(Cuboid &cuboid2)
             if(clampedX!=solution.x_)solution.y_ = Vector3D::dot(d,n2) + n1n2 * clampedX;
             auto clampedY = std::clamp(solution.y_,0.0f,(vb2-va2).magnitude());
             if(clampedY!=solution.y_)solution.x_ = clampedY * n1n2 - Vector3D::dot(d,n1);
-            
+            clampedX = std::clamp(solution.x_,0.0f,(vb1-va1).magnitude());
+
             Vector3D solution1 = (n1 * clampedX) + va1; // cuboid1 collision point in local coords
             Vector3D solution2 = (n2 * clampedY) + p1p2inR1 + va2*R2inR1; //cuboid2 collision point in cuboid1 local coords
             
@@ -1006,7 +1039,7 @@ std::vector<Contact> Cuboid::clipSutherlandHodgman(const Face& refFace, const Fa
     for(auto vertex: clippedVertices)
     {
         auto penetration = Vector3D::dot(refFace.vx[0],refOutwardNormal) - Vector3D::dot(vertex,refOutwardNormal);
-        if(penetration>=0.0f)
+        if(penetration>=-collisionThreshold)
         {
             Contact contact;
             contact.worldLocation = (vertex + (refOutwardNormal * penetration * 0.5f)) * refWorld + refPos;
