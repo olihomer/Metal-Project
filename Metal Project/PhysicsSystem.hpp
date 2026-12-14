@@ -39,6 +39,8 @@ struct Contact
     Vector3D worldLocation{};
     Vector3D localLocation1{};
     Vector3D localLocation2{};
+    Vector3D surface1{};
+    Vector3D surface2{};
     Vector3D worldNormal{};
     ImpulseAccumulator impulseAccumulator{};
     double penetrationDepth{};
@@ -55,6 +57,7 @@ struct IndexedContacts
 struct ContactManifold
 {
     std::vector<Contact> contacts;
+    
     Contact& deepestContact()
     {
         if(contacts.empty())throw std::runtime_error("Empty contact manifold");

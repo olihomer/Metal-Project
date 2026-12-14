@@ -41,7 +41,7 @@ void Engine::RunApp()
         entities[i] = world_.newEntity("Entity");
         world_.addComponent<Mesh>(entities[i],getMeshReference("cuboid"));
         world_.addComponent<RigidBody>(entities[i],getPhysics("cuboid"),MotionType::Dynamic,1);
-        world_.addComponent<Transform>(entities[i],Vector3D(0,2.00f+(i*4.00f),0));
+        world_.addComponent<Transform>(entities[i],Vector3D(0,2.00f+(i*4.5f),0));
         auto* trans = world_.getComponent<Transform>(entities[i]);
         //trans->rotation_.setRotationAroundAxis(rand()%90 * DEG_RAD, Vector3D(rand()%10/10.0f,rand()%10/10.0f,rand()%10/10.0f));
         auto* rb = world_.getComponent<RigidBody>(entities[i]);
